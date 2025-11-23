@@ -1,0 +1,450 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>摩尔博士的物质实验室 (Dr. Mole's Matter Lab)</title>
+    <style>
+        /* K-G3 风格 CSS 设计：大字体，鲜艳色彩，圆角 */
+        :root {
+            --primary-color: #4FACFE;
+            --secondary-color: #00F2FE;
+            --accent-color: #FFB75E;
+            --success-color: #28a745;
+            --bg-color: #E0F7FA;
+            --text-color: #333;
+        }
+
+        body {
+            font-family: 'Comic Sans MS', 'Arial Rounded MT Bold', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        h1 {
+            color: var(--primary-color);
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 10px;
+            font-size: 2.5em;
+            text-align: center;
+        }
+
+        #game-container {
+            background: white;
+            border-radius: 25px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            padding: 30px;
+            width: 90%;
+            max-width: 800px;
+            text-align: center;
+            border: 5px solid var(--secondary-color);
+        }
+
+        #progress-bar {
+            font-size: 1.5em;
+            margin-bottom: 20px;
+            color: var(--accent-color);
+        }
+
+        #question-area {
+            font-size: 1.8em;
+            margin-bottom: 30px;
+            background-color: #FFF3E0;
+            padding: 15px;
+            border-radius: 15px;
+        }
+
+        .highlight {
+            color: #D35400;
+            font-weight: bold;
+        }
+
+        /* 实验室区域布局 */
+        #lab-bench {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            margin-bottom: 40px;
+            min-height: 250px;
+            background-color: #f0f8ff;
+            border-radius: 20px;
+            padding: 20px;
+            border-bottom: 8px solid #ccc; /* 模拟桌子 */
+        }
+
+        /* 烧杯样式 (用 CSS 绘制) */
+        .beaker-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .beaker {
+            width: 120px;
+            height: 160px;
+            background: rgba(255, 255, 255, 0.6);
+            border: 4px solid #999;
+            border-top: none;
+            border-radius: 0 0 20px 20px;
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .beaker:hover {
+            transform: scale(1.05);
+        }
+        /* 烧杯里的液体 */
+        .liquid {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 60%; /* 默认水位 */
+            background: linear-gradient(to bottom, #4FACFE, #00F2FE);
+            transition: all 1s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 3em;
+            flex-wrap: wrap;
+        }
+        .liquid.hot { background: linear-gradient(to bottom, #FF5F6D, #FFC371); }
+        .liquid.evaporated { height: 10%; background: #ddd; } /* 水干了 */
+        
+        .beaker-label { font-size: 1.2em; margin-top: 10px; font-weight: bold;}
+
+        /* 物品架区域 */
+        #shelf-area {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 20px;
+            padding: 20px;
+            background-color: #FFE0B2;
+            border-radius: 15px;
+        }
+
+        .draggable-item {
+            font-size: 2em;
+            padding: 15px 25px;
+            background: white;
+            border: 3px solid var(--accent-color);
+            border-radius: 50px;
+            cursor: grab;
+            box-shadow: 3px 3px 10px rgba(0,0,0,0.1);
+            transition: all 0.3s;
+        }
+
+        .draggable-item:hover {
+            transform: translateY(-5px);
+            background-color: #FFF8E1;
+        }
+
+        .draggable-item.selected {
+            border-color: var(--success-color);
+            background-color: #d4edda;
+            transform: scale(1.1);
+        }
+
+        /* 反馈区域 */
+        #feedback-area {
+            min-height: 60px;
+            font-size: 1.5em;
+            font-weight: bold;
+            margin-top: 20px;
+        }
+        .success-msg { color: var(--success-color); animation: pop 0.5s; }
+        .error-msg { color: #FF5F6D; animation: shake 0.5s; }
+
+        /* 动画定义 */
+        @keyframes pop {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        /* 结束画面 */
+        #end-screen {
+            display: none;
+            font-size: 2em;
+            color: var(--primary-color);
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🐹 摩尔博士的物质实验室 🧪</h1>
+
+    <div id="game-container">
+        <div id="progress-bar">科学徽章: <span id="score">0</span> / 5 🏅</div>
+        
+        <div id="game-stage">
+            <div id="question-area">
+                正在加载实验室...
+            </div>
+
+            <div id="lab-bench">
+                <div class="beaker-container" id="target-beaker-1">
+                    <div class="beaker" onclick="handleBeakerClick(1)">
+                        <div class="liquid" id="liquid-1"></div>
+                    </div>
+                    <div class="beaker-label" id="label-1">烧杯 A</div>
+                </div>
+                
+                <div class="beaker-container" id="target-beaker-2" style="display:none;">
+                    <div class="beaker" onclick="handleBeakerClick(2)">
+                        <div class="liquid hot" id="liquid-2"></div>
+                    </div>
+                    <div class="beaker-label" id="label-2">烧杯 B (热)</div>
+                </div>
+            </div>
+
+            <h3>请点击下方的材料，然后点击烧杯放入：</h3>
+            <div id="shelf-area">
+                </div>
+
+            <div id="feedback-area"></div>
+        </div>
+
+        <div id="end-screen">
+            🎉 恭喜你！🎉<br>
+            你完成了所有实验！<br>
+            你现在是小小物质科学家了！
+        </div>
+    </div>
+
+    <script>
+        // --- 游戏数据定义 ---
+        // 这里定义了5个关卡，对应文本的核心知识点
+        const levels = [
+            {
+                // Level 1: 基础分类 (Solid vs Liquid)
+                prompt: "热身实验：请帮摩尔博士找到 <span class='highlight'>固体 (Solid)</span>。",
+                items: [
+                    {id: 'ice', text: '🧊 冰块 (Ice)', type: 'correct'},
+                    {id: 'water', text: '💧 水 (Water)', type: 'wrong'}
+                ],
+                setup: { beaker2: false, liquid1Content: '', liquid1State: 'normal' },
+                successMsg: "太棒了！冰块有固定的形状，它是固体 (Solid)！",
+                errorMsg: "哦不！水会流动，它是液体 (Liquid)。再试一次！"
+            },
+            {
+                // Level 2: 溶解 (Dissolving) 的现象
+                prompt: "我们来做甜水！哪种东西放进水里会 <span class='highlight'>溶解 (Dissolve)</span> 并消失不见？",
+                items: [
+                    {id: 'sugar', text: '🥄 糖 (Sugar)', type: 'correct'},
+                    {id: 'rock', text: '🪨 石头 (Rock)', type: 'wrong'}
+                ],
+                setup: { beaker2: false, liquid1Content: '', liquid1State: 'normal' },
+                // 成功后，修改烧杯里的显示，模拟溶解
+                onSuccess: function() { 
+                    document.getElementById('liquid-1').innerHTML = '✨'; // 变清澈但有甜味提示
+                    setTimeout(() => { document.getElementById('liquid-1').innerHTML = ''; }, 1000);
+                },
+                successMsg: "正确！糖溶解 (Dissolve) 了！它藏在了水里。",
+                errorMsg: "哎呀，石头不会溶解。它沉到底下了。"
+            },
+            {
+                // Level 3: 溶解的本质 (Molecules) - 抽象概念具象化
+                prompt: "糖去哪了？用魔法放大镜看看！糖变成了什么？",
+                items: [
+                    {id: 'molecules', text: '🔍 看不见的微粒 (Molecules)', type: 'correct'},
+                    {id: 'sand', text: '🏜️ 沙子 (Sand)', type: 'wrong'}
+                ],
+                setup: { beaker2: false, liquid1Content: '✨', liquid1State: 'normal' },
+                 onSuccess: function() { 
+                    // 视觉反馈：显示代表分子的点点
+                    document.getElementById('liquid-1').innerHTML = '•.•.•';
+                    document.getElementById('liquid-1').style.fontSize = '2em';
+                    document.getElementById('liquid-1').style.letterSpacing = '5px';
+                },
+                successMsg: "哇！糖变成了超级小的 分子 (Molecules) 和水混合在了一起！",
+                errorMsg: "不是哦，它没有变成沙子。"
+            },
+            {
+                // Level 4: 温度的影响 (Temperature) - 比较
+                prompt: "摩尔博士想让糖 <span class='highlight'>更快</span> 溶解！应该把糖放进哪个烧杯？",
+                items: [
+                    {id: 'sugar_cube', text: '⬜ 方糖', type: 'needs_hot'}
+                ],
+                // 启用两个烧杯：冷水和热水
+                setup: { beaker2: true, liquid1Content: '', liquid1State: 'normal', liquid2Content: '', liquid2State: 'hot', label1: '冷水 (Cold)', label2: '热水 (Hot)' },
+                targetCheck: function(beakerId) {
+                    return beakerId === 2; // 目标是第二个烧杯（热水）
+                },
+                 onSuccess: function() { 
+                    document.getElementById('liquid-2').innerHTML = '💨✨'; // 热水溶解快的动画
+                },
+                successMsg: "真聪明！热的 温度 (Temperature) 让分子跑得更快，溶解得更快！",
+                errorMsg: "冷水里分子跑得慢，糖溶解得慢哦。试试另一个！"
+            },
+            {
+                // Level 5: 结晶 (Crystallization) - 逆过程
+                prompt: "水都不见了（蒸发了）！杯子底下的漂亮图案是什么？",
+                items: [
+                    {id: 'crystal', text: '❄️ 晶体 (Crystal)', type: 'correct'},
+                    {id: 'ice_cream', text: '🍦 冰淇淋', type: 'wrong'}
+                ],
+                // 设置：水干了，显示结晶
+                setup: { beaker2: false, liquid1Content: '💠💠💠', liquid1State: 'evaporated', label1: '干杯子' },
+                successMsg: "答对了！水蒸发后，糖重新变成了漂亮的 晶体 (Crystals)！这叫结晶 (Crystallization)。",
+                errorMsg: "虽然很像，但那不是冰淇淋哦。"
+            }
+        ];
+
+        // --- 游戏状态与逻辑 ---
+        let currentLevelIndex = 0;
+        let score = 0;
+        let selectedItem = null;
+
+        const questionArea = document.getElementById('question-area');
+        const shelfArea = document.getElementById('shelf-area');
+        const feedbackArea = document.getElementById('feedback-area');
+        const scoreDisplay = document.getElementById('score');
+        const beaker2Container = document.getElementById('target-beaker-2');
+        const liquid1 = document.getElementById('liquid-1');
+        const liquid2 = document.getElementById('liquid-2');
+        const label1 = document.getElementById('label-1');
+        const label2 = document.getElementById('label-2');
+
+        // 初始化游戏
+        function initGame() {
+            currentLevelIndex = 0;
+            score = 0;
+            scoreDisplay.textContent = score;
+            document.getElementById('game-stage').style.display = 'block';
+            document.getElementById('end-screen').style.display = 'none';
+            loadLevel(currentLevelIndex);
+        }
+
+        // 加载关卡
+        function loadLevel(index) {
+            if (index >= levels.length) {
+                endGame();
+                return;
+            }
+
+            const level = levels[index];
+            selectedItem = null;
+            feedbackArea.innerHTML = "";
+            questionArea.innerHTML = level.prompt;
+            shelfArea.innerHTML = "";
+
+            // 设置烧杯状态
+            beaker2Container.style.display = level.setup.beaker2 ? 'flex' : 'none';
+            liquid1.className = 'liquid ' + level.setup.liquid1State;
+            liquid1.innerHTML = level.setup.liquid1Content;
+            liquid1.style.fontSize = '3em'; // Reset font size
+            liquid1.style.letterSpacing = 'normal';
+            label1.textContent = level.setup.label1 || '烧杯 (Beaker)';
+
+            if (level.setup.beaker2) {
+                liquid2.className = 'liquid ' + level.setup.liquid2State;
+                liquid2.innerHTML = level.setup.liquid2Content;
+                label2.textContent = level.setup.label2 || '烧杯 B';
+            }
+
+            // 生成物品
+            level.items.forEach(item => {
+                const itemEl = document.createElement('div');
+                itemEl.className = 'draggable-item';
+                itemEl.textContent = item.text;
+                itemEl.onclick = () => selectItem(item, itemEl);
+                shelfArea.appendChild(itemEl);
+            });
+        }
+
+        // 选择物品 (Click to select)
+        function selectItem(itemData, element) {
+            // 清除之前的选择样式
+            const previouslySelected = document.querySelector('.draggable-item.selected');
+            if (previouslySelected) {
+                previouslySelected.classList.remove('selected');
+            }
+            // 设置新的选择
+            element.classList.add('selected');
+            selectedItem = itemData;
+            feedbackArea.innerHTML = "你选择了： " + itemData.text + "。现在点击烧杯把它放进去！";
+            feedbackArea.className = "";
+        }
+
+        // 点击烧杯 (Click to drop)
+        function handleBeakerClick(beakerId) {
+            if (!selectedItem) {
+                feedbackArea.innerHTML = "请先在下方选择一个材料！";
+                feedbackArea.className = "error-msg";
+                return;
+            }
+
+            const currentLevel = levels[currentLevelIndex];
+            let isCorrect = false;
+
+            // 检查逻辑：有些关卡检查物品类型，有些检查放入了哪个烧杯
+            if (currentLevel.targetCheck) {
+                isCorrect = currentLevel.targetCheck(beakerId) && selectedItem.type === 'needs_hot';
+            } else {
+                isCorrect = selectedItem.type === 'correct';
+            }
+
+            if (isCorrect) {
+                handleSuccess(currentLevel);
+            } else {
+                handleError(currentLevel);
+            }
+        }
+
+        // 处理回答正确
+        function handleSuccess(level) {
+            feedbackArea.innerHTML = level.successMsg;
+            feedbackArea.className = "success-msg";
+            score++;
+            scoreDisplay.textContent = score;
+            
+            if (level.onSuccess) {
+                level.onSuccess();
+            }
+
+            // 禁用操作，准备下一关
+            const items = document.querySelectorAll('.draggable-item');
+            items.forEach(i => i.onclick = null);
+            
+            setTimeout(() => {
+                currentLevelIndex++;
+                loadLevel(currentLevelIndex);
+            }, 2500); // 2.5秒后进入下一关
+        }
+
+        // 处理回答错误
+        function handleError(level) {
+            feedbackArea.innerHTML = level.errorMsg;
+            feedbackArea.className = "error-msg";
+            // 错误后重置选择
+            selectedItem = null;
+            const previouslySelected = document.querySelector('.draggable-item.selected');
+            if (previouslySelected) {
+                previouslySelected.classList.remove('selected');
+            }
+        }
+
+        // 游戏结束
+        function endGame() {
+            document.getElementById('game-stage').style.display = 'none';
+            document.getElementById('end-screen').style.display = 'block';
+        }
+
+        // 启动游戏
+        initGame();
+
+    </script>
+</body>
+</html>
